@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { buildSPRLStatusBadge, hasSPRLRegistryEvidence, runFetchHistorialDuenos } from '../src/services/api.js';
 import { documentExtension } from '../src/ui/sat_ticket_modal.js';
 
+// Diagnóstico real y límites: backend-consultas-vehiculares/docs/sprl-diagnostico-2026-11-25.md.
+// Un PARTIAL_RESULT con los cinco dominios registrales VERIFIED puede mostrarse;
+// estos casos incompletos siguen requiriendo reintento.
+
 test('la copia GIF real de SAT conserva su extensión al descargar',()=>{
     assert.equal(documentExtension('image/gif'),'gif');
     assert.equal(documentExtension('image/png'),'png');

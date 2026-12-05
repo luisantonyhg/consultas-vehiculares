@@ -525,9 +525,8 @@ export async function runFetchHistorialDuenos(plate, BACKEND_URL, callbacks, ofi
     const TIT = 'Historial de Dueños y Gravámenes';
     callbacks.setCardLoading('historial_dueños', TIT, 'Trazabilidad registral', 'fas fa-clock-rotate-left', '', 'SUNARP / Registral');
     const controller = new AbortController();
-    // El backend admite 25s de cola y hasta dos sesiones de 65s (un reintento
-    // limpio si la sesión del portal queda transitoriamente rota), más margen.
-    const timeoutMs = 180000;
+    // Incluye cola, navegación y margen de transporte, igual que la app móvil.
+    const timeoutMs = 415000;
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
         const queryParam = oficina ? `?oficina=${encodeURIComponent(oficina)}` : '';
@@ -542,12 +541,14 @@ export async function runFetchHistorialDuenos(plate, BACKEND_URL, callbacks, ofi
 
         // Legacy servers may still return partial HTTP 200. Treat incomplete
         // history as a retryable failure, even when individual seats exist.
-        if (data.status === 'PARTIAL_RESULT') {
+        const registryVerified = ['registry_record', 'seat_list', 'seat_details', 'ownership_history', 'encumbrances_history']
+            .every(key => String(data?.verification?.[key] || '').toUpperCase() === 'VERIFIED');
+        if (data.status === 'PARTIAL_RESULT' && !registryVerified) {
             const message = 'No se pudo obtener y verificar el historial completo de dueños y gravámenes. Pulsa Reintentar.';
             callbacks.setCardError('historial_dueños', TIT, 'Trazabilidad registral', 'fas fa-clock-rotate-left', '', 'SUNARP / Registral', message, plate);
             return { success: false, retryable: true, code: 'SPRL_INCOMPLETE_HISTORY', error: message };
         }
-        if (data.status === 'OK') {
+        if (data.status === 'OK' || (data.status === 'PARTIAL_RESULT' && registryVerified)) {
             const content = renderHistorialDuenos(data, plate);
             const badge = buildSPRLStatusBadge(data);
 
@@ -561,7 +562,7 @@ export async function runFetchHistorialDuenos(plate, BACKEND_URL, callbacks, ofi
         }
     } catch (err) {
         clearTimeout(timeoutId);
-        const msg = err.name === 'AbortError' ? 'La consulta registral superó el tiempo máximo (180s). Pulse Reintentar.' : (err.message || 'Error de conexión');
+        const msg = err.name === 'AbortError' ? 'La consulta registral superó el tiempo máximo. Pulse Reintentar.' : (err.message || 'Error de conexión');
         callbacks.setCardError('historial_dueños', TIT, 'Trazabilidad registral', 'fas fa-clock-rotate-left', '', 'SUNARP / Registral', msg, plate);
         return { success: false, error: msg };
     }
